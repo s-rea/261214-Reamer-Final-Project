@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Final Project</title>
+  </head>
+  <body>
+    <button id="StartFM">Start_FM</button>
+    <button id="StopFM">Stop_FM</button>
+    <button id="PlaySubSynth">Play_Sub_Synth</button>
+    <button id="StopSubSynth">Stop_Sub_Sythn</button>
+    <div id="result">Click_to_Play</div>
+    <input
+      id="ModFM"
+      type="range"
+      min="0"
+      max="1000"
+      step="10"
+      value="0.0"
+    /><label id="ModFM">Modulator_FM</label>
+    <input
+      id="IndexFM"
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      value="0.0"
+    /><label id="IndexFM">Index_FM</label>
+    <input
+      id="FilterSpeedFM"
+      type="range"
+      min="0"
+      max="5"
+      step="0.01"
+      value="0.0"
+    /><label id="FilterSpeedFM">Filter_Speed</label>
+    <input
+      id="SubSynthGain"
+      type="range"
+      min="0"
+      max="1"
+      step="0.01"
+      value="0.2"
+    /><label id="gainDisplay">SubSynthGain</label>
+    <input
+      id="SubSynthLFOFreq"
+      type="range"
+      min="100"
+      max="1000"
+      value="440"
+    /><label id="freqDisplay">440</label>
+    <script>
+      //FM
+      const ctx = new AudioContext();
+      let osc1, mod1, filterMod1;
+      document.querySelector("#StartFM").onclick = () => {
+        //FM tone
+        osc1 = new OscillatorNode(ctx);
+        osc1.frequency.value = 220;
+        osc1.type = "sine";
+
+        const osc1Gain = new GainNode(ctx);
+        osc1Gain.gain.value = 0.1;
+
+        mod1 = new OscillatorNode(ctx);
+        mod1.type = "sine";
+        mod1.frequency.value = 55; //mod value
+
+        const modulatorGain1 = new GainNode(ctx);
+        modulatorGain1.gain.value = 4000; //Index (strength of harmonics)
+
+        //osc filter
+        const filter1 = new BiquadFilterNode(ctx);
+        filter1.type = "lowpass";
+        filter1.frequency.value = 1200;
+        filter1.Q.value = 20;
+
+        filterMod1 = new OscillatorNode(ctx);
+        filterMod1.frequency.value = 0.5;
+        filterMod1.type = "square";
+
+        const filterModGain1 = new GainNode(ctx);
+        filterModGain1.gain.value = 1000;
+
+        //connect
+
+        filterMod1.connect(filterModGain1);
+        filterModGain1.connect(filter1.frequency);
+
+        osc1.connect(osc1Gain);
+        mod1.connect(modulatorGain1);
+        modulatorGain1.connect(osc1.frequency);
+
+        osc1Gain.connect(filter1);
+        filter1.connect(ctx.destination);
+
+        const slider1 = document.querySelector("#ModFM");
+        slider1.addEventListener("input", () => {
+          ctx.resume();
+          modulatorGain1.gain.value = Number(slider1.value);
+          document.querySelector("ModFM").textContent = slider1.value;
+        });
+
+        const slider2 = document.querySelector("#IndexFM");
+        slider2.addEventListener("input", () => {
+          ctx.resume();
+          mod1.frequency.value = Number(slider2.value);
+          document.querySelector("IndexFM").textContent = slider2.value;
+        });
+
+        const slider3 = document.querySelector("#FilterSpeedFM");
+        slider3.addEventListener("input", () => {
+          ctx.resume();
+          filter1.frequency.value = Number(slider3.value);
+          document.querySelector("FilterSpeedFM").textContent = slider3.value;
+        });
+
+        osc1.start();
+        mod1.start();
+        filterMod1.start();
+      };
+
+      document.querySelector("#StopFM").onclick = () => {
+        osc1.stop();
+        mod1.stop();
+        filterMod1.stop();
+      };
+
+      //subtractive synth
+      const ctx2 = new AudioContext();
+
+      function playNote1(someContext, frequency, duration) {
+        const osc2 = new OscillatorNode(someContext);
+        const gainSub1 = new GainNode(someContext);
+        osc2.frequency.value = frequency;
+        osc2.type = "sawtooth";
+        gainSub1.gain.value = 0;
+
+        const filter2 = new BiquadFilterNode(ctx2);
+        filter2.type = "lowpass";
+        filter2.frequency.value = 200;
+        filter2.Q.value = 8;
+
+        const lfo1 = new OscillatorNode(ctx2);
+        lfo1.type = "square";
+        lfo1.frequency.value = 5;
+
+        const lfo1Depth = new GainNode(ctx2);
+        lfo1Depth.gain.value = 10000;
+
+        lfo1.connect(lfo1Depth);
+        lfo1Depth.connect(filter2.frequency);
+
+        osc2.connect(filter2);
+        filter2.connect(gainSub1).connect(someContext.destination);
+
+        let now = someContext.currentTime;
+        gainSub1.gain.exponentialRampToValueAtTime(0.3, now + duration * 0.01); //attack
+
+        const slider4 = document.querySelector("#SubSynthGain");
+        slider4.addEventListener("input", () => {
+          ctx2.resume();
+          gainSub1.gain.value = Number(slider4.value);
+          document.querySelector("gainDisplay").textContent = slider4.value;
+        });
+
+        const slider5 = document.querySelector("#SubSynthLFOFreq");
+        slider5.addEventListener("input", () => {
+          ctx2.resume();
+          lfo1.frequency.value = Number(slider5.value);
+          document.querySelector("freqDisplay").textContent = slider5.value;
+        });
+
+        osc2.start();
+        document.querySelector("#StopSubSynth").onclick = () => {
+          osc2.stop();
+        };
+      }
+      //array for subtractive synth
+      const midiPitches = [60, 62, 63, 67, 69, 72];
+
+      const randomPitch = function () {
+        let randomMidiNote =
+          midiPitches[Math.floor(Math.random() * midiPitches.length)];
+
+        let newFreq = 440 * 2 ** ((randomMidiNote - 69) / 12);
+
+        return newFreq;
+      };
+
+      const button = document.getElementById("PlaySubSynth");
+      const resultDisplay = document.getElementById("result");
+
+      button.addEventListener("click", function () {
+        const randomChoice = randomPitch(midiPitches);
+        resultDisplay.textContent = randomChoice;
+
+        document.querySelector("#PlaySubSynth").onclick = () =>
+          playNote1(ctx2, randomPitch(), 2);
+      });
+    </script>
+  </body>
+</html>

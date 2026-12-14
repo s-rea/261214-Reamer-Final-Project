@@ -7,6 +7,8 @@
   <body>
     <button id="StartFM">Start_FM</button>
     <button id="StopFM">Stop_FM</button>
+    <button id="PlaySubSynth">Play_Sub_Synth</button>
+    <div id="result">Click_to_Play</div>
     <input
       id="ModFM"
       type="range"
@@ -107,6 +109,72 @@
         mod1.stop();
         filterMod1.stop();
       };
+
+      //subtractive synth
+      const ctx2 = new AudioContext();
+
+      function playNote1(someContext, frequency, duration) {
+        const osc2 = new OscillatorNode(someContext);
+        const gainSub1 = new GainNode(someContext);
+        osc2.frequency.value = frequency;
+        osc2.type = "sawtooth";
+        gainSub1.gain.value = 0;
+
+        const filter2 = new BiquadFilterNode(ctx2);
+        filter2.type = "lowpass";
+        filter2.frequency.value = 200;
+        filter2.Q.value = 8;
+
+        const lfo1 = new OscillatorNode(ctx2);
+        lfo1.type = "square";
+        lfo1.frequency.value = 5;
+
+        const lfo1Depth = new GainNode(ctx2);
+        lfo1Depth.gain.value = 10000;
+
+        lfo1.connect(lfo1Depth);
+        lfo1Depth.connect(filter2.frequency);
+
+        osc2.connect(filter2);
+        filter2.connect(gainSub1).connect(someContext.destination);
+        //adsr
+        let now = someContext.currentTime;
+        gainSub1.gain.exponentialRampToValueAtTime(0.3, now + duration * 0.01); //attack
+        gainSub1.gain.exponentialRampToValueAtTime(
+          0.1,
+          now + duration * 0.01 + duration * 0.08,
+        ); //decay
+        gainSub1.gain.exponentialRampToValueAtTime(
+          0.3,
+          now + duration * 0.01 + duration * 0.08 + duration * 0.9,
+        );
+        gainSub1.gain.exponentialRampToValueAtTime(0.001, now + duration); //release
+
+        osc2.start();
+        osc2.stop(now + duration);
+      }
+      //array for subtractive synth
+      const midiPitches = [60, 62, 63, 67, 69, 72];
+
+      const randomPitch = function () {
+        let randomMidiNote =
+          midiPitches[Math.floor(Math.random() * midiPitches.length)];
+
+        let newFreq = 440 * 2 ** ((randomMidiNote - 69) / 12);
+
+        return newFreq;
+      };
+
+      const button = document.getElementById("PlaySubSynth");
+      const resultDisplay = document.getElementById("result");
+
+      button.addEventListener("click", function () {
+        const randomChoice = randomPitch(midiPitches);
+        resultDisplay.textContent = randomChoice;
+
+        document.querySelector("#PlaySubSynth").onclick = () =>
+          playNote1(ctx2, randomPitch(), 2);
+      });
     </script>
   </body>
 </html>
